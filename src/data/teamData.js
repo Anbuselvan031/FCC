@@ -25,18 +25,18 @@ export const teamData = {
   heroImage: "https://images.unsplash.com/photo-1540747913346-19e32dc3e97e?q=80&w=1600&auto=format&fit=crop",
   slogan: "Passion. Performance. Brotherhood.",
   statsSummary: {
-    totalMatches: 337,
-    wins: 158,
-    losses: 170,
+    totalMatches: 346,
+    wins: 159,
+    losses: 171,
     ties: 3,
     drawn: 0,
     noResult: 4,
     winPercentage: 48.2,
     totalPlayers: playersData.length,
-    upcomingMatches: 2,
-    tossWon: 168,
-    batFirst: 88,
-    fieldFirst: 80
+    upcomingMatches: 9,
+    tossWon: 170,
+    batFirst: 89,
+    fieldFirst: 81
   },
   contact: {
     email: "Fahrenheitcricketclub@gmail.com",
