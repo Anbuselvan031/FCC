@@ -26,16 +26,16 @@ export const teamData = {
   slogan: "Passion. Performance. Brotherhood.",
   statsSummary: {
     totalMatches: 346,
-    wins: 161,
-    losses: 171,
+    wins: 162,
+    losses: 172,
     ties: 3,
     drawn: 0,
     noResult: 4,
     winPercentage: 48.5,
     totalPlayers: playersData.length,
-    upcomingMatches: 7,
-    tossWon: 171,
-    batFirst: 90,
+    upcomingMatches: 5,
+    tossWon: 172,
+    batFirst: 91,
     fieldFirst: 81
   },
   contact: {

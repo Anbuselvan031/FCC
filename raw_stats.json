@@ -7,15 +7,15 @@
     },
     {
       "title": "Upcoming",
-      "value": 7
+      "value": 5
     },
     {
       "title": "Won",
-      "value": 161
+      "value": 162
     },
     {
       "title": "Lost",
-      "value": 171
+      "value": 172
     },
     {
       "title": "Tie",
@@ -35,11 +35,11 @@
     },
     {
       "title": "Toss Won",
-      "value": 171
+      "value": 172
     },
     {
       "title": "Bat First",
-      "value": 90
+      "value": 91
     },
     {
       "title": "Field First",
