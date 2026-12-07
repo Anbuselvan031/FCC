@@ -8,6 +8,7 @@ const navLinks = [
   { name: 'TEAM', path: '/team' },
   { name: 'PLAYERS', path: '/players' },
   { name: 'MATCHES', path: '/matches' },
+  { name: 'TOURNAMENT', path: '/tournament' },
   { name: 'LEADERBOARD', path: '/leaderboard' },
   { name: 'TEAM STATS', path: '/stats' },
   { name: 'GALLERY', path: '/gallery' },
