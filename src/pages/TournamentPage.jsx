@@ -58,6 +58,8 @@ export default function TournamentPage() {
   const upcomingMatches = categories.upcoming?.matches || [];
   const liveMatches = categories.live?.matches || [];
   const pastMatches = categories.past?.matches || [];
+  const pointsTableState = payload?.pointsTable;
+  const pointsTableGroups = pointsTableState?.groups || [];
   const participatingTeams = payload?.detail?.teams || [];
 
   const tabs = useMemo(
@@ -77,12 +79,17 @@ export default function TournamentPage() {
         label: 'PAST MATCHES',
         count: categories.past?.ok ? pastMatches.length : null,
       },
+      {
+        id: 'POINTS_TABLE',
+        label: 'POINTS TABLE',
+      },
     ],
     [categories, upcomingMatches.length, liveMatches.length, pastMatches.length]
   );
 
+  const isPointsTableTab = activeTab === 'POINTS_TABLE';
   const activeCategoryKey = activeTab.toLowerCase();
-  const activeCategoryState = categories[activeCategoryKey];
+  const activeCategoryState = isPointsTableTab ? pointsTableState : categories[activeCategoryKey];
   const activeRawList =
     activeTab === 'UPCOMING'
       ? upcomingMatches
@@ -111,7 +118,28 @@ export default function TournamentPage() {
     });
   }, [activeRawList, searchQuery, teamFilter]);
 
-  const activeSourceUrl = TOURNAMENT_SOURCE_URLS[activeCategoryKey];
+  const activeSourceUrl = isPointsTableTab
+    ? TOURNAMENT_SOURCE_URLS.pointTable
+    : TOURNAMENT_SOURCE_URLS[activeCategoryKey];
+
+  const filteredPointsGroups = useMemo(() => {
+    const q = searchQuery.toLowerCase().trim();
+    return pointsTableGroups
+      .map((grp) => {
+        const filteredRows = (grp.standing || [])
+          .map((row, idx) => ({ ...row, rank: idx + 1 }))
+          .filter((row) => {
+            if (teamFilter === 'FCC' && Number(row.teamId) !== 4978895) return false;
+            if (teamFilter !== 'ALL' && teamFilter !== 'FCC' && Number(row.teamId) !== Number(teamFilter)) {
+              return false;
+            }
+            if (q && !row.teamName.toLowerCase().includes(q)) return false;
+            return true;
+          });
+        return { ...grp, standing: filteredRows };
+      })
+      .filter((grp) => grp.standing.length > 0);
+  }, [pointsTableGroups, searchQuery, teamFilter]);
 
   const lastSyncedLabel = payload?.fetchedAt
     ? new Date(payload.fetchedAt).toLocaleTimeString('en-IN', {
@@ -348,8 +376,206 @@ export default function TournamentPage() {
               <span>CricHeroes Past</span>
               <ExternalLink className="w-3.5 h-3.5 text-emerald-400" />
             </a>
+
+            <a
+              href={TOURNAMENT_SOURCE_URLS.pointTable}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider text-slate-200 bg-slate-900 hover:bg-slate-800 border border-slate-700 transition-colors"
+            >
+              <span>CricHeroes Points Table</span>
+              <ExternalLink className="w-3.5 h-3.5 text-amber-400" />
+            </a>
           </div>
         </div>
+      ) : isPointsTableTab ? (
+        filteredPointsGroups.length > 0 ? (
+          <div className="space-y-6">
+            {filteredPointsGroups.map((grp) => (
+              <div
+                key={grp.group}
+                className="rounded-2xl bg-[#0d1424] border border-slate-800 shadow-xl overflow-hidden animate-fade-in-up"
+              >
+                <div className="px-5 py-4 border-b border-slate-800/80 flex flex-wrap items-center justify-between gap-2 bg-slate-900/50">
+                  <div className="flex items-center gap-2">
+                    <Trophy className="w-4 h-4 text-orange-400" />
+                    <h2 className="font-display text-lg sm:text-xl font-bold uppercase text-white tracking-wide">
+                      {grp.group.replace(/\s*\([^)]*\)$/, '')} Standings
+                    </h2>
+                  </div>
+                  <span className="text-[11px] font-mono text-slate-400">
+                    Win: 2 pts • Tie / NR: 1 pt
+                  </span>
+                </div>
+
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-xs sm:text-sm">
+                    <thead>
+                      <tr className="border-b border-slate-800 text-slate-400 font-bold uppercase text-[11px] bg-slate-950/40">
+                        <th className="py-3 px-4 w-12 text-center">#</th>
+                        <th className="py-3 px-4">TEAM</th>
+                        <th className="py-3 px-3 text-center">M</th>
+                        <th className="py-3 px-3 text-center">W</th>
+                        <th className="py-3 px-3 text-center">L</th>
+                        <th className="py-3 px-3 text-center hidden sm:table-cell">T</th>
+                        <th className="py-3 px-3 text-center hidden sm:table-cell">NR</th>
+                        <th className="py-3 px-3 text-center">PTS</th>
+                        <th className="py-3 px-4 text-right">NRR</th>
+                        <th className="py-3 px-4 text-right hidden lg:table-cell">FOR</th>
+                        <th className="py-3 px-4 text-right hidden lg:table-cell">AGAINST</th>
+                        <th className="py-3 px-4 text-right hidden md:table-cell">FORM</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-800/60 font-sans">
+                      {grp.standing.map((team) => {
+                        const isFCC = Number(team.teamId) === 4978895;
+                        const nrrNum = parseFloat(team.netRunRate);
+                        const nrrFormatted =
+                          Number.isFinite(nrrNum) && nrrNum > 0 && !String(team.netRunRate).startsWith('+')
+                            ? `+${team.netRunRate}`
+                            : team.netRunRate;
+                        const initials = (team.teamName || 'TM')
+                          .split(/\s+/)
+                          .filter(Boolean)
+                          .slice(0, 2)
+                          .map((w) => w[0]?.toUpperCase())
+                          .join('');
+
+                        return (
+                          <tr
+                            key={team.teamId}
+                            className={`transition-colors ${
+                              isFCC
+                                ? 'bg-orange-500/10 hover:bg-orange-500/15'
+                                : 'hover:bg-slate-800/30'
+                            }`}
+                          >
+                            <td className="py-3.5 px-4 text-center font-mono font-bold text-slate-400">
+                              {team.rank}
+                            </td>
+                            <td className="py-3.5 px-4">
+                              <div className="flex items-center gap-3 min-w-[180px]">
+                                <div
+                                  className={`w-8 h-8 rounded-full p-0.5 flex-shrink-0 ${
+                                    isFCC
+                                      ? 'bg-gradient-to-tr from-orange-600 to-amber-500'
+                                      : 'bg-slate-800 border border-slate-700'
+                                  }`}
+                                >
+                                  {team.logo ? (
+                                    <img
+                                      src={team.logo}
+                                      alt={team.teamName}
+                                      className="w-full h-full object-cover rounded-full bg-slate-900"
+                                      onError={(e) => {
+                                        e.currentTarget.style.display = 'none';
+                                        if (e.currentTarget.nextSibling) {
+                                          e.currentTarget.nextSibling.style.display = 'flex';
+                                        }
+                                      }}
+                                    />
+                                  ) : null}
+                                  <div
+                                    className={`w-full h-full rounded-full bg-slate-900 items-center justify-center text-[10px] font-display font-bold text-orange-400 ${
+                                      team.logo ? 'hidden' : 'flex'
+                                    }`}
+                                  >
+                                    {initials}
+                                  </div>
+                                </div>
+                                <div className="flex items-center gap-2 min-w-0">
+                                  <span
+                                    className={`font-bold truncate ${
+                                      isFCC ? 'text-orange-400' : 'text-white'
+                                    }`}
+                                    title={team.teamName}
+                                  >
+                                    {team.teamName}
+                                  </span>
+                                  {isFCC && (
+                                    <span className="px-1.5 py-0.5 rounded text-[9px] font-black uppercase bg-orange-500/20 text-orange-400 border border-orange-500/30 flex-shrink-0">
+                                      FCC
+                                    </span>
+                                  )}
+                                </div>
+                              </div>
+                            </td>
+                            <td className="py-3.5 px-3 text-center font-mono text-slate-300">
+                              {team.matches}
+                            </td>
+                            <td className="py-3.5 px-3 text-center font-mono font-bold text-emerald-400">
+                              {team.won}
+                            </td>
+                            <td className="py-3.5 px-3 text-center font-mono text-red-400">
+                              {team.lost}
+                            </td>
+                            <td className="py-3.5 px-3 text-center font-mono text-slate-400 hidden sm:table-cell">
+                              {team.tied}
+                            </td>
+                            <td className="py-3.5 px-3 text-center font-mono text-slate-400 hidden sm:table-cell">
+                              {team.noResult}
+                            </td>
+                            <td className="py-3.5 px-3 text-center font-mono font-black text-amber-400">
+                              {team.points}
+                            </td>
+                            <td
+                              className={`py-3.5 px-4 text-right font-mono font-bold ${
+                                nrrNum > 0
+                                  ? 'text-emerald-400'
+                                  : nrrNum < 0
+                                  ? 'text-red-400'
+                                  : 'text-slate-300'
+                              }`}
+                            >
+                              {nrrFormatted}
+                            </td>
+                            <td className="py-3.5 px-4 text-right font-mono text-xs text-slate-400 hidden lg:table-cell whitespace-nowrap">
+                              {team.forRunsOvers}
+                            </td>
+                            <td className="py-3.5 px-4 text-right font-mono text-xs text-slate-400 hidden lg:table-cell whitespace-nowrap">
+                              {team.againstRunsOvers}
+                            </td>
+                            <td className="py-3.5 px-4 text-right hidden md:table-cell">
+                              <div className="inline-flex items-center justify-end gap-1">
+                                {(team.last5 || '')
+                                  .split('-')
+                                  .filter(Boolean)
+                                  .map((resChar, i) => (
+                                    <span
+                                      key={i}
+                                      className={`w-5 h-5 rounded text-[10px] font-mono font-bold inline-flex items-center justify-center ${
+                                        resChar === 'W'
+                                          ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30'
+                                          : resChar === 'L'
+                                          ? 'bg-red-500/20 text-red-400 border border-red-500/30'
+                                          : 'bg-slate-800 text-slate-300 border border-slate-700'
+                                      }`}
+                                    >
+                                      {resChar}
+                                    </span>
+                                  ))}
+                              </div>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <EmptyState
+            title="No Teams Found"
+            message="No teams match your current search or team filter criteria."
+            actionText="Clear Filters"
+            onAction={() => {
+              setSearchQuery('');
+              setTeamFilter('ALL');
+            }}
+          />
+        )
       ) : activeTab === 'LIVE' && filteredMatches.length === 0 ? (
         <div className="p-10 rounded-2xl bg-[#0d131f]/70 border border-slate-800 text-center space-y-5">
           <div className="w-14 h-14 mx-auto rounded-2xl bg-orange-500/10 border border-orange-500/20 flex items-center justify-center text-orange-400">

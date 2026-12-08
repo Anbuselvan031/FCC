@@ -5,6 +5,7 @@ export const CRICHEROES_TOURNAMENT_URLS = {
   upcoming: `https://cricheroes.com/tournament/${TOURNAMENT_ID}/${TOURNAMENT_SLUG}/matches/upcoming-matches`,
   live: `https://cricheroes.com/tournament/${TOURNAMENT_ID}/${TOURNAMENT_SLUG}/matches/live-matches`,
   past: `https://cricheroes.com/tournament/${TOURNAMENT_ID}/${TOURNAMENT_SLUG}/matches/past-matches`,
+  pointTable: `https://cricheroes.com/tournament/${TOURNAMENT_ID}/${TOURNAMENT_SLUG}/point-table`,
 };
 
 const API_HEADERS = {
@@ -253,15 +254,68 @@ async function fetchTournamentDetail() {
   }
 }
 
+function normalizeStandingRow(row, logoByTeamId = {}) {
+  const teamId = Number(row.team_id || row.TeamID);
+  const netRrRaw = row.net_rr ?? row['Net RR'] ?? '0.000';
+  return {
+    teamId,
+    teamName: row.team_name || row['Team Name'] || 'Team',
+    logo: logoByTeamId[teamId] || '',
+    matches: Number(row.matches ?? row.Matches ?? 0),
+    won: Number(row.won ?? row.Won ?? 0),
+    lost: Number(row.lost ?? row.Lost ?? 0),
+    drawn: Number(row.drawn ?? row.Drawn ?? 0),
+    tied: Number(row.tied ?? row.Tied ?? 0),
+    noResult: Number(row.no_result ?? row['N/R'] ?? 0),
+    points: Number(row.points ?? row.Points ?? 0),
+    netRunRate: String(netRrRaw),
+    forRunsOvers: row.for || row.For || '--',
+    againstRunsOvers: row.against || row.Against || '--',
+    last5: row.last_5 || row['Last 5'] || '',
+    group: row.group || row.Group || 'League Matches',
+  };
+}
+
+async function fetchPointsTable() {
+  try {
+    const res = await fetch(
+      `https://api.cricheroes.in/api/v1/tournament/get-tournament-standing/${TOURNAMENT_ID}`,
+      { headers: API_HEADERS, signal: AbortSignal.timeout(10000) }
+    );
+    if (!res.ok) {
+      throw new Error(`CricHeroes Standing API HTTP ${res.status}`);
+    }
+    const json = await res.json();
+    if (!json.status || !Array.isArray(json.data)) {
+      throw new Error(json.error?.message || 'Points table data unavailable');
+    }
+    return { ok: true, groups: json.data };
+  } catch (err) {
+    return { ok: false, error: err.message, groups: [] };
+  }
+}
+
 export async function fetchTournamentPayload() {
-  const [detail, upcomingRes, liveRes, pastRes] = await Promise.all([
+  const [detail, upcomingRes, liveRes, pastRes, pointsTableRes] = await Promise.all([
     fetchTournamentDetail(),
     fetchCategory('upcoming', 2),
     fetchCategory('live', 1),
     fetchCategory('past', 3),
+    fetchPointsTable(),
   ]);
 
-  const anySuccess = upcomingRes.ok || liveRes.ok || pastRes.ok;
+  const logoByTeamId = {};
+  for (const m of [...upcomingRes.matches, ...liveRes.matches, ...pastRes.matches]) {
+    if (m.teamA?.id && m.teamA?.logo) logoByTeamId[Number(m.teamA.id)] = m.teamA.logo;
+    if (m.teamB?.id && m.teamB?.logo) logoByTeamId[Number(m.teamB.id)] = m.teamB.logo;
+  }
+
+  const normalizedPointsGroups = (pointsTableRes.groups || []).map((grp) => ({
+    group: grp.group || 'League Matches',
+    standing: (grp.standing || []).map((row) => normalizeStandingRow(row, logoByTeamId)),
+  }));
+
+  const anySuccess = upcomingRes.ok || liveRes.ok || pastRes.ok || pointsTableRes.ok;
   return {
     ok: anySuccess,
     fetchedAt: new Date().toISOString(),
@@ -271,6 +325,11 @@ export async function fetchTournamentPayload() {
       upcoming: upcomingRes,
       live: liveRes,
       past: pastRes,
+    },
+    pointsTable: {
+      ok: pointsTableRes.ok,
+      error: pointsTableRes.error || '',
+      groups: normalizedPointsGroups,
     },
   };
 }

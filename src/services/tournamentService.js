@@ -19,6 +19,8 @@ export const TOURNAMENT_SOURCE_URLS = {
     'https://cricheroes.com/tournament/2283563/fahrenheit-t25-league-tournament-season-1-nov-2026-jan-2027/matches/live-matches',
   past:
     'https://cricheroes.com/tournament/2283563/fahrenheit-t25-league-tournament-season-1-nov-2026-jan-2027/matches/past-matches',
+  pointTable:
+    'https://cricheroes.com/tournament/2283563/fahrenheit-t25-league-tournament-season-1-nov-2026-jan-2027/point-table',
 };
 
 export const tournamentService = {
